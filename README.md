@@ -108,22 +108,35 @@ For `toJson myOrder`:
 
 ## Constraint Grouping (F# 7+)
 
-Bundle multiple constraints into a type alias to avoid repeating them:
+**Problem:** When multiple functions share the same SRTP constraints, you copy-paste the same `when` clause everywhere:
 
 ```fsharp
-// Without grouping — verbose and repetitive
+let inline empty<'a when (^a or Monoid): (static member Empty: 'a -> 'a) 
+                     and (^a or Monoid): (static member Append: 'a * 'a -> 'a)> = ...
+
+let inline append<'a when (^a or Monoid): (static member Empty: 'a -> 'a) 
+                      and (^a or Monoid): (static member Append: 'a * 'a -> 'a)> x y = ...
+
 let inline concat<'a when (^a or Monoid): (static member Empty: 'a -> 'a) 
                       and (^a or Monoid): (static member Append: 'a * 'a -> 'a)> 
     (xs: 'a seq) = Seq.fold append empty xs
 
-// With grouping — define once, use everywhere
+// Same two constraints repeated three times. Ten functions = a mess.
+```
+
+**Solution:** Name the constraint bundle as a type alias:
+
+```fsharp
 type Monoid<'a when (^a or Monoid): (static member Empty: 'a -> 'a) 
                 and (^a or Monoid): (static member Append: 'a * 'a -> 'a)> = 'a
 
+// Now every function just references the alias:
+let inline empty<'a when Monoid<'a>> = ...
+let inline append<'a when Monoid<'a>> x y = ...
 let inline concat<'a when Monoid<'a>> (xs: 'a seq) = Seq.fold append empty xs
 ```
 
-Especially useful in signature files (.fsi) where you must write constraints explicitly.
+The `= 'a` on the right side means this alias resolves to the type itself — it's not wrapping anything, just naming the constraints. Especially useful in signature files (.fsi) where you must write constraints explicitly.
 
 ---
 
